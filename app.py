@@ -62,6 +62,9 @@ class VibranceApp(tk.Tk):
     def _load_outputs(self) -> None:
         try:
             outputs = self.controller.get_connected_outputs()
+        except VibranceError as exc:
+            messagebox.showerror("Unsupported Environment", str(exc))
+            return
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("Error", f"Failed to detect outputs:\n{exc}")
             return

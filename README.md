@@ -20,6 +20,15 @@ A lightweight Python desktop app for Linux Intel laptops that exposes a simple s
 python3 app.py
 ```
 
+## Windows note
+
+If you run this app on Windows, it will show an "Unsupported Environment" message. The app uses `xrandr`, which is Linux/X11-only, so Windows raises errors like `WinError 2` when `xrandr` is missing.
+
+For your MSI/Intel+NVIDIA laptop on Windows, use vendor tools instead:
+
+- **Intel Graphics Command Center** (Display > Color > Saturation)
+- **NVIDIA Control Panel** (Display > Adjust desktop color settings > Digital vibrance)
+
 ## Notes for Intel laptops
 
 Intel iGPU support for a `Saturation` property depends on the display pipeline and active driver path. Some systems do not expose this property in `xrandr --verbose`; in that case the app will show an unsupported message.

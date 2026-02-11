@@ -1,4 +1,6 @@
+import platform
 import re
+import shutil
 import subprocess
 from dataclasses import dataclass
 from typing import List
@@ -19,7 +21,24 @@ class IntelVibranceController:
 
     SATURATION_PROPERTY = "Saturation"
 
+    def __init__(self) -> None:
+        self._system = platform.system()
+
+    def ensure_supported_environment(self) -> None:
+        if self._system != "Linux":
+            raise VibranceError(
+                "This app currently supports Linux with X11/xrandr only. "
+                f"Detected platform: {self._system}."
+            )
+
+        if shutil.which("xrandr") is None:
+            raise VibranceError(
+                "xrandr is not installed or not available in PATH. "
+                "Install xrandr and run the app in an X11 session."
+            )
+
     def list_outputs(self) -> List[DisplayOutput]:
+        self.ensure_supported_environment()
         result = subprocess.run(
             ["xrandr", "--query"],
             check=True,
@@ -41,6 +60,7 @@ class IntelVibranceController:
         return [output.name for output in self.list_outputs() if output.connected]
 
     def output_supports_saturation(self, output: str) -> bool:
+        self.ensure_supported_environment()
         result = subprocess.run(
             ["xrandr", "--verbose"],
             check=True,
@@ -55,6 +75,7 @@ class IntelVibranceController:
         return self.SATURATION_PROPERTY in block
 
     def set_vibrance(self, output: str, value: int) -> None:
+        self.ensure_supported_environment()
         if not 0 <= value <= 100:
             raise ValueError("Vibrance value must be between 0 and 100.")
 
