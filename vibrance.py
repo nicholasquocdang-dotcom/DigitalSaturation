@@ -23,15 +23,20 @@ class IntelVibranceController:
 
     def __init__(self) -> None:
         self._system = platform.system()
+        normalized = self._system.lower()
+        self._is_linux = normalized == "linux"
+        self._is_windows = normalized == "windows" or normalized.startswith(
+            ("msys", "mingw", "cygwin")
+        )
 
     def ensure_supported_environment(self) -> None:
-        if self._system not in {"Linux", "Windows"}:
+        if not (self._is_linux or self._is_windows):
             raise VibranceError(
                 "This app currently supports Linux (xrandr) and Windows. "
                 f"Detected platform: {self._system}."
             )
 
-        if self._system == "Linux" and shutil.which("xrandr") is None:
+        if self._is_linux and shutil.which("xrandr") is None:
             raise VibranceError(
                 "xrandr is not installed or not available in PATH. "
                 "Install xrandr and run the app in an X11 session."
@@ -39,9 +44,8 @@ class IntelVibranceController:
 
     def list_outputs(self) -> List[DisplayOutput]:
         self.ensure_supported_environment()
-        if self._system == "Windows":
-            # Windows gamma changes are applied globally to the active display device context.
-            return [DisplayOutput(name="Primary Display", connected=True)]
+        if self._is_windows:
+            return self._list_windows_outputs()
 
         result = subprocess.run(
             ["xrandr", "--query"],
@@ -60,12 +64,44 @@ class IntelVibranceController:
                 )
         return outputs
 
+    def _list_windows_outputs(self) -> List[DisplayOutput]:
+        # Try to pull real monitor names first. If discovery fails, keep a safe fallback.
+        ps = shutil.which("powershell") or shutil.which("pwsh")
+        if ps is None:
+            return [DisplayOutput(name="Primary Display", connected=True)]
+
+        try:
+            result = subprocess.run(
+                [
+                    ps,
+                    "-NoProfile",
+                    "-Command",
+                    "Get-CimInstance Win32_DesktopMonitor | Select-Object -ExpandProperty Name",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        except Exception:
+            return [DisplayOutput(name="Primary Display", connected=True)]
+
+        names = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        unique_names: List[str] = []
+        for name in names:
+            if name not in unique_names:
+                unique_names.append(name)
+
+        if not unique_names:
+            unique_names = ["Primary Display"]
+
+        return [DisplayOutput(name=name, connected=True) for name in unique_names]
+
     def get_connected_outputs(self) -> List[str]:
         return [output.name for output in self.list_outputs() if output.connected]
 
     def output_supports_saturation(self, output: str) -> bool:
         self.ensure_supported_environment()
-        if self._system == "Windows":
+        if self._is_windows:
             return True
 
         result = subprocess.run(
@@ -86,7 +122,7 @@ class IntelVibranceController:
         if not 0 <= value <= 100:
             raise ValueError("Vibrance value must be between 0 and 100.")
 
-        if self._system == "Windows":
+        if self._is_windows:
             self._apply_windows_vibrance(value)
             return
 
@@ -123,9 +159,6 @@ class IntelVibranceController:
         if not hdc:
             raise VibranceError("Failed to get display device context on Windows.")
 
-        # Build RGB gamma ramp (3 channels × 256 entries).
-        # This is a practical vibrance-like effect for Windows when direct saturation APIs
-        # are unavailable through generic drivers.
         ramp_type = ctypes.c_ushort * (3 * 256)
         ramp = ramp_type()
 
@@ -149,7 +182,6 @@ class IntelVibranceController:
 
     @staticmethod
     def _map_percentage_to_windows_factor(value: int) -> float:
-        # 50% => neutral. <50 reduces intensity slightly, >50 boosts intensity.
         if value == 50:
             return 1.0
         if value < 50:

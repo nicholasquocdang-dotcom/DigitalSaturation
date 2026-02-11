@@ -60,13 +60,30 @@ HDMI-1 disconnected
         with self.assertRaises(VibranceError):
             controller.ensure_supported_environment()
 
+    @patch("vibrance.platform.system", return_value="MSYS_NT-10.0")
+    @patch("vibrance.shutil.which", return_value=None)
+    def test_msys_is_treated_as_windows(self, _which_mock, _system_mock):
+        controller = IntelVibranceController()
+        controller.ensure_supported_environment()
+
     @patch("vibrance.platform.system", return_value="Windows")
-    def test_windows_lists_primary_display(self, _system_mock):
+    @patch("vibrance.shutil.which", side_effect=lambda cmd: "powershell" if cmd == "powershell" else None)
+    @patch("subprocess.run")
+    def test_windows_lists_detected_monitors(self, run_mock, _which_mock, _system_mock):
+        run_mock.return_value.stdout = """XEC ES-G24F4H
+Generic PnP Monitor
+XEC ES-G24F4H
+"""
         controller = IntelVibranceController()
         outputs = controller.list_outputs()
-        self.assertEqual(len(outputs), 1)
+        self.assertEqual([o.name for o in outputs], ["XEC ES-G24F4H", "Generic PnP Monitor"])
+
+    @patch("vibrance.platform.system", return_value="Windows")
+    @patch("vibrance.shutil.which", return_value=None)
+    def test_windows_falls_back_when_powershell_missing(self, _which_mock, _system_mock):
+        controller = IntelVibranceController()
+        outputs = controller.list_outputs()
         self.assertEqual(outputs[0].name, "Primary Display")
-        self.assertTrue(outputs[0].connected)
 
     @patch("vibrance.platform.system", return_value="Windows")
     def test_windows_supports_saturation(self, _system_mock):

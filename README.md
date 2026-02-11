@@ -38,9 +38,9 @@ Look for `Saturation` in the section of your connected output (e.g., `eDP-1 conn
 
 ### Windows (Intel laptops)
 
-On Windows, the app uses Win32 gamma-ramp updates so it can run on Intel laptops without `xrandr`. This is a practical vibrance-like adjustment path similar to tools such as ColorGoggles.
+On Windows, the app enumerates monitor names through PowerShell/CIM when available and falls back to `Primary Display` if the monitor name cannot be discovered. Vibrance is then applied with a Win32 gamma-ramp update so it can run on Intel laptops without `xrandr`. This is a practical vibrance-like adjustment path similar to tools such as ColorGoggles.
 
-If adjustment fails, try:
+If detection or adjustment fails, try:
 
 - Running the app as Administrator.
 - Disabling conflicting display-color tools.
