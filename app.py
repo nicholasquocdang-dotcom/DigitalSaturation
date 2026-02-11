@@ -25,7 +25,7 @@ class VibranceApp(tk.Tk):
 
         ttk.Label(
             frame,
-            text="Adjust display vibrance for Intel-powered laptops (Linux/xrandr)",
+            text="Adjust display vibrance for Intel-powered laptops (Linux xrandr or Windows)",
             wraplength=390,
         ).pack(anchor=tk.W, pady=(0, 12))
 
@@ -63,7 +63,7 @@ class VibranceApp(tk.Tk):
         try:
             outputs = self.controller.get_connected_outputs()
         except VibranceError as exc:
-            messagebox.showerror("Unsupported Environment", str(exc))
+            messagebox.showerror("Environment Error", str(exc))
             return
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("Error", f"Failed to detect outputs:\n{exc}")

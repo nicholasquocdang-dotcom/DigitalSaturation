@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from vibrance import IntelVibranceController, VibranceError
 
@@ -53,12 +53,32 @@ HDMI-1 disconnected
         with self.assertRaises(VibranceError):
             controller.ensure_supported_environment()
 
-    @patch("vibrance.platform.system", return_value="Windows")
-    def test_ensure_supported_environment_rejects_windows(self, _system_mock):
+    @patch("vibrance.platform.system", return_value="Darwin")
+    def test_ensure_supported_environment_rejects_unknown_system(self, _system_mock):
         controller = IntelVibranceController()
 
         with self.assertRaises(VibranceError):
             controller.ensure_supported_environment()
+
+    @patch("vibrance.platform.system", return_value="Windows")
+    def test_windows_lists_primary_display(self, _system_mock):
+        controller = IntelVibranceController()
+        outputs = controller.list_outputs()
+        self.assertEqual(len(outputs), 1)
+        self.assertEqual(outputs[0].name, "Primary Display")
+        self.assertTrue(outputs[0].connected)
+
+    @patch("vibrance.platform.system", return_value="Windows")
+    def test_windows_supports_saturation(self, _system_mock):
+        controller = IntelVibranceController()
+        self.assertTrue(controller.output_supports_saturation("Primary Display"))
+
+    @patch("vibrance.platform.system", return_value="Windows")
+    def test_set_vibrance_on_windows_calls_windows_apply(self, _system_mock):
+        controller = IntelVibranceController()
+        controller._apply_windows_vibrance = MagicMock()
+        controller.set_vibrance("Primary Display", 80)
+        controller._apply_windows_vibrance.assert_called_once_with(80)
 
     def test_map_percentage(self):
         self.assertEqual(self.controller._map_percentage_to_saturation(0), 0)
